@@ -23,7 +23,7 @@ from eduzenbot.plugins.commands.weather.api import get_klima
 CITY_AMSTERDAM = "amsterdam,nl"
 CITY_BUENOS_AIRES = "buenos aires,ar"
 CITY_HEIDELBERG = "heidelberg,de"
-CITY_DALLAS = "dallas"
+CITY_MADRID = "madrid,es"
 
 
 def melistock(name: str) -> str:
@@ -52,8 +52,8 @@ def get_current_time() -> str:
 async def get_all_weather() -> str:
     buenos_aires = await get_klima(city_name=CITY_BUENOS_AIRES)
     amsterdam = await get_klima(city_name=CITY_AMSTERDAM)
-    dallas = await get_klima(city_name=CITY_DALLAS)
-    return f"{buenos_aires}\n{amsterdam}\n{dallas}"
+    madrid = await get_klima(city_name=CITY_MADRID)
+    return f"{buenos_aires}\n{amsterdam}\n{madrid}"
 
 
 async def get_crypto_report(report: Report) -> str:

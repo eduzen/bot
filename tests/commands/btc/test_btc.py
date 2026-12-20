@@ -1,6 +1,6 @@
 import calendar
 from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 import pytz
@@ -99,16 +99,8 @@ async def test_get_crypto_report(mocker):
     mocker.patch("eduzenbot.plugins.commands.btc.command.get_all", new=crypto_mock)
     mocker.patch("eduzenbot.plugins.commands.btc.command.get_dolarapi", new=dolarapi_mock)
     mocker.patch("eduzenbot.plugins.commands.btc.command.get_euro_dolarapi", new=euro_dolarapi_mock)
-    mocker.patch(
-        "eduzenbot.plugins.commands.btc.command.get_klima",
-        new=AsyncMock(
-            side_effect=[
-                "Buenos Aires Weather",
-                "Amsterdam Weather",
-                "Dallas Weather",
-            ]
-        ),
-    )
+    klima_mock = AsyncMock(side_effect=["Buenos Aires Weather", "Amsterdam Weather", "Madrid Weather"])
+    mocker.patch("eduzenbot.plugins.commands.btc.command.get_klima", new=klima_mock)
     hn_mock = AsyncMock(return_value="HN STORIES")
     mocker.patch("eduzenbot.plugins.commands.btc.command.fetch_hackernews_stories", new=hn_mock)
 
@@ -126,7 +118,12 @@ async def test_get_crypto_report(mocker):
     assert "DOLARAPI EUR DATA" in text
     assert "Buenos Aires Weather" in text
     assert "Amsterdam Weather" in text
-    assert "Dallas Weather" in text
+    assert "Madrid Weather" in text
+    assert klima_mock.await_args_list == [
+        call(city_name="buenos aires,ar"),
+        call(city_name="amsterdam,nl"),
+        call(city_name="madrid,es"),
+    ]
     assert "HN STORIES" in text
 
     assert "10 January del 2025" in text
@@ -195,7 +192,7 @@ async def test_get_crypto_report_dollar_disabled(mocker):
     mocker.patch("eduzenbot.plugins.commands.btc.command.get_euro_dolarapi", new=euro_mock)
     mocker.patch(
         "eduzenbot.plugins.commands.btc.command.get_klima",
-        new=AsyncMock(side_effect=["BA", "AMS", "DAL"]),
+        new=AsyncMock(side_effect=["BA", "AMS", "MAD"]),
     )
     mocker.patch("eduzenbot.plugins.commands.btc.command.get_all", new=AsyncMock(return_value="CRYPTO"))
     mocker.patch("eduzenbot.plugins.commands.btc.command.fetch_hackernews_stories", new=AsyncMock(return_value="HN"))
