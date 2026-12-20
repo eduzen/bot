@@ -5,9 +5,13 @@ scheduled_reports - list_reports_configured
 show_config_report - show_daily_report
 """
 
+from collections.abc import Iterator
+
 import logfire
+from peewee import DatabaseError
 from tabulate import tabulate
 from telegram import Update
+from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
 from eduzenbot.auth.restricted import restricted
@@ -17,12 +21,16 @@ from eduzenbot.models import Report, User
 MAX_TELEGRAM_MESSAGE_LENGTH = 4096  # or ~4000 to leave some margin for markup
 
 
-def chunk_text(text: str, chunk_size: int = 4000):
-    """
-    Yields successive chunk_size-length substrings from text.
-    """
+def chunk_text(text: str, chunk_size: int = 4000) -> Iterator[str]:
+    """Yield successive chunks of up to chunk_size characters."""
     for i in range(0, len(text), chunk_size):
         yield text[i : i + chunk_size]
+
+
+async def _send_table(context: ContextTypes.DEFAULT_TYPE, chat_id: int, rows: list[list[str | int]]) -> None:
+    table = tabulate(rows, headers="firstrow", tablefmt="fancy_grid")
+    for chunk in chunk_text(table, chunk_size=4000):
+        await context.bot.send_message(chat_id=chat_id, text=f"```\n{chunk}\n```", parse_mode="Markdown")
 
 
 @restricted
@@ -39,10 +47,8 @@ async def list_users(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     # Fetch users from the DB
     users = User.select()
 
-    # Create the table headers
-    table_data = [["ID", "First Name", "Last Name", "Username"]]
+    table_data: list[list[str | int]] = [["ID", "First Name", "Last Name", "Username"]]
 
-    # Populate the table rows
     for user in users:
         table_data.append(
             [
@@ -53,14 +59,7 @@ async def list_users(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             ]
         )
 
-    # Convert to a text table
-    table_str = tabulate(table_data, headers="firstrow", tablefmt="fancy_grid")
-
-    # Wrap in Markdown code block. We'll chunk *inside* the code block.
-    # So we remove the code fences in chunk_text; we'll add them around each chunk.
-    for chunk in chunk_text(table_str, chunk_size=4000):
-        message_text = f"```\n{chunk}\n```"
-        await context.bot.send_message(chat_id=chat_id, text=message_text, parse_mode="Markdown")
+    await _send_table(context, chat_id, table_data)
 
 
 @restricted
@@ -79,15 +78,13 @@ async def list_reports_configured(update: Update, context: ContextTypes.DEFAULT_
         if not reports.exists():
             await context.bot.send_message(chat_id=chat_id, text="No reports are currently configured.")
             return
-    except Exception as e:
+    except (DatabaseError, TelegramError) as e:
         logfire.error(f"Error fetching reports: {e}")
         await context.bot.send_message(chat_id=chat_id, text="Error retrieving reports from the database.")
         return
 
-    # Create the table headers.  Include whichever fields you care about.
-    table_data = [["Chat ID", "Hour", "Minute", "Weather?", "Dollar?", "Crypto?", "News?"]]
+    table_data: list[list[str | int]] = [["Chat ID", "Hour", "Minute", "Weather?", "Dollar?", "Crypto?", "News?"]]
 
-    # Populate rows
     for rep in reports:
         table_data.append(
             [
@@ -101,13 +98,7 @@ async def list_reports_configured(update: Update, context: ContextTypes.DEFAULT_
             ]
         )
 
-    # Convert to a text table
-    table_str = tabulate(table_data, headers="firstrow", tablefmt="fancy_grid")
-
-    # Send in chunks if it's too large
-    for chunk in chunk_text(table_str, chunk_size=4000):
-        message_text = f"```\n{chunk}\n```"
-        await context.bot.send_message(chat_id=chat_id, text=message_text, parse_mode="Markdown")
+    await _send_table(context, chat_id, table_data)
 
 
 @create_user

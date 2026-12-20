@@ -1,14 +1,14 @@
 import pytest
-from playhouse.sqlite_ext import SqliteExtDatabase
+from peewee import SqliteDatabase
 
 from eduzenbot.models import EventLog, Report, User
 
 MODELS = [User, EventLog, Report]
 
-db = SqliteExtDatabase(":memory:")
+db = SqliteDatabase(":memory:")
 
 
-def vcr_config() -> dict[str, str]:
+def vcr_config() -> dict[str, str | list[str] | bool]:
     return {
         "filter_headers": ["authorization"],
         "ignore_localhost": True,

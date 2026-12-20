@@ -27,6 +27,10 @@ WEATHER_EMOJIS = {
 }
 
 
+class WeatherResponseError(ValueError):
+    pass
+
+
 def get_timezone(city: str) -> str:
     city = city.replace(" ", "_").lower()
     if "," in city:
@@ -66,25 +70,31 @@ async def get_klima(city_name: str = "Amsterdam,nl") -> str:
         return msg
 
     try:
-        sunrise_time, sunset_time = get_sun_times(data["sys"], data["name"])
-    except Exception as e:
+        name = data["name"]
+        conditions = data["weather"][0]
+        weather = conditions["main"]
+        description = conditions["description"]
+        main = data["main"]
+        temp, humidity = main["temp"], main["humidity"]
+        temp_max, temp_min = main["temp_max"], main["temp_min"]
+    except (KeyError, IndexError, TypeError) as e:
+        raise WeatherResponseError("Missing or malformed weather data") from e
+    if not isinstance(name, str) or not isinstance(weather, str) or not isinstance(description, str):
+        raise WeatherResponseError("Expected text location and weather conditions")
+
+    try:
+        sunrise_time, sunset_time = get_sun_times(data["sys"], name)
+    except (KeyError, TypeError, ValueError, OverflowError, OSError) as e:
         logfire.warn(f"error in astral time calculation: {e}")
         sunrise_time = "?"
         sunset_time = "?"
 
-    weather = data["weather"][0]["main"].lower()
-    description = data["weather"][0]["description"]
-    try:
-        weather_emoji = WEATHER_EMOJIS[weather]
-    except KeyError:
-        weather_emoji = weather
-
-    msg = (
-        f"*Clima en {data['name']}* {weather_emoji} \n"
+    weather = weather.lower()
+    weather_emoji = WEATHER_EMOJIS.get(weather, weather)
+    return (
+        f"*Clima en {name}* {weather_emoji} \n"
         f"{weather.capitalize()}: {description.capitalize()}\n"
-        f"Temp {data['main']['temp']} °C humedad {data['main']['humidity']}%\n"
-        f"Max {data['main']['temp_max']} °C "
-        f"Min {data['main']['temp_min']} °C\n"
+        f"Temp {temp} °C humedad {humidity}%\n"
+        f"Max {temp_max} °C Min {temp_min} °C\n"
         f"Sunrise: {sunrise_time} Sunset: {sunset_time}\n"
     )
-    return msg

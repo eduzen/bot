@@ -3,11 +3,16 @@ stock - stock
 """
 
 import datetime as dt
+from json import JSONDecodeError
 
 import yfinance as yf
+from curl_cffi.requests.exceptions import RequestException as CurlRequestException
+from requests.exceptions import RequestException
 from telegram import Update
 from telegram.constants import ChatAction
+from telegram.error import TelegramError
 from telegram.ext import ContextTypes
+from yfinance.exceptions import YFException
 
 from eduzenbot.decorators import create_user
 
@@ -22,23 +27,22 @@ async def stock(update: Update, context: ContextTypes.DEFAULT_TYPE, *args: int, 
         return
 
     name = context.args[0]
-    stock = yf.Ticker(name)
-
     try:
+        data = yf.Ticker(name).info
         info = (
-            f"{stock.info.get('shortName')} 📈\n"
-            f"{dt.datetime.today().strftime('%Y-%m-%d')} \n"
-            f"U$D {stock.info.get('regularMarketPrice')} 💵 for {stock.info.get('market')}\n"
-            f"55 days average price {stock.info.get('fiftyDayAverage')}\n"
+            f"{data.get('shortName')} 📈\n"
+            f"{dt.datetime.now(dt.UTC).astimezone().date()} \n"
+            f"U$D {data.get('regularMarketPrice')} 💵 for {data.get('market')}\n"
+            f"55 days average price {data.get('fiftyDayAverage')}\n"
         )
 
         await context.bot.send_photo(
             chat_id=update.effective_chat.id,
-            photo=stock.info.get("logo_url"),
+            photo=data.get("logo_url"),
             caption=info,
         )
     except KeyError:
         await update.message.reply_text(f"No encontramos nada con '{name}'")
-    except Exception as e:
+    except (YFException, CurlRequestException, RequestException, JSONDecodeError, UnicodeDecodeError, TelegramError):
         await update.message.reply_text("Ocurrió un error al obtener la información.")
-        raise e
+        raise

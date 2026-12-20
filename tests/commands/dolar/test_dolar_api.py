@@ -370,6 +370,37 @@ async def test_get_euro_dolarapi_network_error(respx_mock):
     assert "network error" in result.lower()
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("url", "fetch", "expected"),
+    [
+        ("https://dolarapi.com/v1/dolares", get_dolarapi, "DolarAPI no responde 🤷‍♀️"),
+        ("https://dolarapi.com/v1/cotizaciones/eur", get_euro_dolarapi, "DolarAPI EUR no responde 🤷‍♀️"),
+    ],
+    ids=["usd", "eur"],
+)
+@pytest.mark.parametrize("status", [201, 404])
+async def test_dolarapi_non_200_status(respx_mock, url, fetch, expected, status):
+    respx_mock.get(url).mock(return_value=httpx.Response(status, json={}))
+
+    assert await fetch() == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, content=b"not JSON"),
+        httpx.Response(200, json=[{"nombre": "Oficial", "compra": "bad rate", "venta": 100}]),
+    ],
+    ids=["invalid-json", "invalid-rate"],
+)
+async def test_get_dolarapi_invalid_data(respx_mock, response):
+    respx_mock.get("https://dolarapi.com/v1/dolares").mock(return_value=response)
+
+    assert await get_dolarapi() == "DolarAPI no responde 🤷‍♀️"
+
+
 # ------------------------------
 # Tests for `get_banco_nacion` async function
 # ------------------------------

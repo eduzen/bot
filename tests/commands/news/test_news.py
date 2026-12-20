@@ -47,7 +47,7 @@ async def test_get_news_success(monkeypatch):
     assert route.called
     bot_mock.send_chat_action.assert_called_once_with(chat_id=123, action=ChatAction.TYPING)
     bot_mock.send_message.assert_called_once()
-    args, kwargs = bot_mock.send_message.call_args
+    kwargs = bot_mock.send_message.call_args.kwargs
     assert kwargs["chat_id"] == 123
     assert "Test News" in kwargs["text"]
     assert "Test Description" in kwargs["text"]
@@ -88,7 +88,7 @@ async def test_get_news_with_country_arg(monkeypatch):
     assert route.called
     bot_mock.send_chat_action.assert_called_once_with(chat_id=789, action=ChatAction.TYPING)
     bot_mock.send_message.assert_called_once()
-    args, kwargs = bot_mock.send_message.call_args
+    kwargs = bot_mock.send_message.call_args.kwargs
     assert kwargs["chat_id"] == 789
     assert "US News" in kwargs["text"]
     assert "US Description" in kwargs["text"]

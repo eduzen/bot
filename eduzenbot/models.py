@@ -46,9 +46,9 @@ class User(BaseModel):
     created_at = DateTimeField(default=datetime.now)
     updated_at = DateTimeField(null=True)
 
-    def save(self, force_insert=False, *args, **kwargs) -> None:
+    def save(self, force_insert=False, only=None) -> int:
         self.updated_at = datetime.now()
-        return super().save(force_insert=force_insert, *args, **kwargs)
+        return super().save(force_insert=force_insert, only=only)
 
     def __str__(self) -> str:
         return f"<{self.username or ''}: {self.first_name or ''} {self.last_name or ''}>"

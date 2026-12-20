@@ -4,6 +4,7 @@ import datetime
 import logfire
 import pytz
 from telegram import Bot
+from telegram.error import TelegramError
 from telegram.ext import JobQueue
 
 from eduzenbot.models import Report
@@ -25,13 +26,13 @@ async def schedule_reports(job_queue: JobQueue, bot: Bot, eduzen_id: str) -> Non
         # If no reports, just notify the owner.
         try:
             await bot.send_message(chat_id=eduzen_id, text="No reports were found to schedule. 🤷‍♂️")
-        except Exception as e:
+        except TelegramError as e:
             logfire.error(f"Could not notify owner about empty reports: {e}")
         return
 
     try:
         await bot.send_message(chat_id=eduzen_id, text="Hey @eduzen, I just restarted! 🚀")
-    except Exception as e:
+    except TelegramError as e:
         logfire.error(f"Could not notify owner on restart: {e}")
 
     scheduled_jobs = []
@@ -64,7 +65,7 @@ async def schedule_reports(job_queue: JobQueue, bot: Bot, eduzen_id: str) -> Non
     summary = "The following reports have been scheduled 🎉:\n" + "\n".join(scheduled_reports_info)
     try:
         await bot.send_message(chat_id=eduzen_id, text=summary)
-    except Exception as e:
+    except TelegramError as e:
         logfire.error(f"Could not send schedule info to owner: {e}")
 
     # Optionally: return the list of job objects if you'd like

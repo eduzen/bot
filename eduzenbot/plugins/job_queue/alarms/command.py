@@ -15,6 +15,13 @@ from eduzenbot.decorators import create_user
 from eduzenbot.models import Report
 from eduzenbot.plugins.commands.btc.command import get_crypto_report
 
+REPORT_FEATURE_FIELDS = {
+    "weather": "show_weather",
+    "dollar": "show_dollar",
+    "crypto": "show_crypto",
+    "news": "show_news",
+}
+
 
 async def alarm(context: ContextTypes.DEFAULT_TYPE) -> None:
     """Send the alarm message."""
@@ -25,12 +32,9 @@ async def alarm(context: ContextTypes.DEFAULT_TYPE) -> None:
         logfire.error("Alarm job missing chat_id.")
         return
 
-    try:
-        report, _ = Report.get_or_create(chat_id=chat_id)
-        text = await get_crypto_report(report)
-        await context.bot.send_message(chat_id=chat_id, text=text, parse_mode="Markdown")
-    except Exception as e:
-        logfire.error(f"Failed to send alarm: {e}")
+    report, _ = Report.get_or_create(chat_id=chat_id)
+    text = await get_crypto_report(report)
+    await context.bot.send_message(chat_id=chat_id, text=text, parse_mode="Markdown")
 
 
 async def remove_job_if_exists(name: str, context: ContextTypes.DEFAULT_TYPE) -> bool:
@@ -72,7 +76,6 @@ async def schedule_daily_report(update: Update, context: ContextTypes.DEFAULT_TY
         logfire.error("Failed to get chat_id. Update does not have effective_chat.")
         return
 
-    # We expect at least one argument for time, plus optional flags
     if not context.args:
         usage_msg = (
             "Usage: /configurereport <time> [flags...]\n"
@@ -82,12 +85,11 @@ async def schedule_daily_report(update: Update, context: ContextTypes.DEFAULT_TY
         await context.bot.send_message(chat_id=chat_id, text=usage_msg)
         return
 
-    # 1) Parse time (first argument)
-    time_arg = context.args[0]  # e.g. "07.30"
+    time_arg, *feature_args = context.args
     try:
         hour_minute = float(time_arg)
         hour = int(hour_minute)
-        minute = int(round((hour_minute - hour) * 100))
+        minute = round((hour_minute - hour) * 100)
 
         if not (0 <= hour <= 23) or not (0 <= minute <= 59):
             raise ValueError("Invalid time range")
@@ -97,57 +99,26 @@ async def schedule_daily_report(update: Update, context: ContextTypes.DEFAULT_TY
         )
         return
 
-    # 2) Parse feature flags (remaining arguments)
-    #    Example: "weather", "-crypto", "dollar"
-    feature_args = context.args[1:]
-
-    # Fetch or create the user's report config
     try:
-        report, _ = Report.get_or_create(chat_id=str(chat_id))
+        report, _ = Report.get_or_create(chat_id=chat_id)
     except DoesNotExist:
-        # Should never happen with get_or_create, but just in case
-        report = Report.create(chat_id=str(chat_id))
+        report = Report.create(chat_id=chat_id)
 
     for arg in feature_args:
-        arg = arg.lower()
-        # Remove leading '-' if present
-        if arg.startswith("-"):
-            flag = arg[1:]
-            if flag == "weather":
-                report.show_weather = False
-            elif flag == "dollar":
-                report.show_dollar = False
-            elif flag == "crypto":
-                report.show_crypto = False
-            elif flag == "news":
-                report.show_news = False
-        else:
-            # Enable
-            if arg == "weather":
-                report.show_weather = True
-            elif arg == "dollar":
-                report.show_dollar = True
-            elif arg == "crypto":
-                report.show_crypto = True
-            elif arg == "news":
-                report.show_news = True
+        flag = arg.lower().removeprefix("-")
+        if field := REPORT_FEATURE_FIELDS.get(flag):
+            setattr(report, field, not arg.startswith("-"))
 
-    # Save the updated preferences
     report.hour = hour
     report.min = minute
     report.save()
 
-    # Remove existing job if any
-    job_removed = await remove_job_if_exists(str(chat_id), context)
-    if job_removed:
+    if await remove_job_if_exists(chat_id, context):
         await context.bot.send_message(chat_id=chat_id, text="Previous daily timer canceled.")
 
-    # 3) Schedule the new daily job
     when = datetime.time(hour=hour, minute=minute, tzinfo=pytz.timezone("Europe/Amsterdam"))
-    context.job_queue.run_daily(alarm, when, name=str(chat_id), data=str(chat_id))
+    context.job_queue.run_daily(alarm, when, name=chat_id, data=chat_id)
 
-    # Notify user
-    # 4) Build a response message to confirm
     prefs_msg = (
         f"✅ Your daily report is set for {hour:02d}:{minute:02d}.\n\n"
         f"Weather: {'Yes' if report.show_weather else 'No'}\n"
@@ -157,24 +128,6 @@ async def schedule_daily_report(update: Update, context: ContextTypes.DEFAULT_TY
     )
     await context.bot.send_message(chat_id=chat_id, text=prefs_msg)
     logfire.info(f"Daily report set for chat_id={chat_id} at {when.isoformat()}.")
-
-    try:
-        # Validate and parse hour input
-        time_input = context.args[0]  # type: ignore
-        hour_minute = float(time_input)
-
-        hour = int(hour_minute)  # Extract hour
-        minute = int(round((hour_minute - hour) * 100))  # Extract minute
-
-        if not (0 <= hour <= 23) or not (0 <= minute <= 59):
-            await context.bot.send_message(
-                chat_id=chat_id, text="Please provide a valid time in the format HH.MM (0-23.59)."
-            )
-            return
-
-    except (ValueError, IndexError):
-        await context.bot.send_message(chat_id=chat_id, text="Usage: /configurereport <hour> (0-24)")
-        return
 
 
 @create_user

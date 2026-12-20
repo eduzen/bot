@@ -3,7 +3,7 @@ hn - get_hackernews
 """
 
 from enum import Enum
-from types import SimpleNamespace
+from json import JSONDecodeError
 from typing import Any
 
 import httpx
@@ -16,6 +16,10 @@ from telegram.helpers import escape_markdown
 from eduzenbot.decorators import create_user
 
 client = httpx.AsyncClient()
+
+
+class HackerNewsResponseError(ValueError):
+    pass
 
 
 class STORIES(Enum):
@@ -47,6 +51,8 @@ async def get_top_stories(story_type: STORIES = STORIES.TOP, limit: int | None =
     response = await client.get(url)
     response.raise_for_status()
     data = response.json()
+    if not isinstance(data, list):
+        raise HackerNewsResponseError("Expected a list of Hacker News story IDs")
     return data[:limit]
 
 
@@ -60,18 +66,22 @@ async def get_item(id: int) -> dict[Any, Any]:
     url = f"https://hacker-news.firebaseio.com/v0/item/{id}.json"
     response = await client.get(url)
     response.raise_for_status()
-    return response.json()
+    story = response.json()
+    if not isinstance(story, dict):
+        raise HackerNewsResponseError("Expected a Hacker News story object")
+    return story
 
 
 async def parse_hackernews(story_id: int, md_version: int = 2) -> str:
     """
     Parse a story's details into a formatted string.
     """
-    raw_story = await get_item(story_id)
-    story = SimpleNamespace(**raw_story)
+    story = await get_item(story_id)
 
-    title = getattr(story, "title", "No Title")
-    url = getattr(story, "url", "")
+    title = story.get("title", "No Title")
+    url = story.get("url") or ""
+    if not isinstance(title, str) or not isinstance(url, str):
+        raise HackerNewsResponseError("Expected a text title and URL")
 
     safe_title = escape_markdown(title, version=md_version)
     if md_version == 2:
@@ -96,7 +106,7 @@ async def fetch_hackernews_stories(story_type: STORIES = STORIES.TOP, limit: int
         try:
             story = await parse_hackernews(story_id, md_version=md_version)
             text_stories.append(story)
-        except Exception:
+        except (httpx.HTTPError, JSONDecodeError, UnicodeDecodeError, HackerNewsResponseError):
             logfire.exception("Failed to parse story.")
             continue
 
