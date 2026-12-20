@@ -4,7 +4,7 @@ usage - get_usage
 """
 
 import logfire
-from peewee import fn
+from peewee import DatabaseError, fn
 from tabulate import tabulate
 from telegram import Update
 from telegram.constants import ChatAction
@@ -47,7 +47,7 @@ def get_users_usage() -> str:
 
         # Use tabulate for a fancy table
         return tabulate(table_data, headers="firstrow", tablefmt="fancy_grid")
-    except Exception:
+    except DatabaseError:
         logfire.exception("DB problem with get_users_usage")
         return "Ocurrió un error al obtener datos."
 
@@ -71,7 +71,7 @@ async def get_events(update: Update, context: ContextTypes.DEFAULT_TYPE, *args: 
     try:
         events = EventLog.select().order_by(EventLog.timestamp.desc()).limit(50)
         txt = "\n".join([event.telegram for event in events]) if events else "No hay eventos"
-    except Exception:
+    except DatabaseError:
         logfire.exception("DB problem retrieving events")
         txt = "No hay eventos (ocurrió un error al acceder a la base de datos)."
 

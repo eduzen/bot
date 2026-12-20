@@ -1,5 +1,6 @@
 # eduzenbot/plugins/commands/btc/api.py
 from collections.abc import Callable
+from json import JSONDecodeError
 
 import httpx
 import logfire
@@ -34,8 +35,7 @@ def process_coindesk(response: httpx.Response) -> str:
     data = response.json()
     if not data:
         logfire.error("Something went wrong when it gets dollar. No data!")
-        text = "Perdón! La api coindesk.com no está disponible!"
-        return text
+        return "Perdón! La api coindesk.com no está disponible!"
 
     usd_price = float(data["bpi"]["USD"]["rate"].replace(",", ""))
     eur_price = float(data["bpi"]["EUR"]["rate"].replace(",", ""))
@@ -47,7 +47,7 @@ def process_eth(response: httpx.Response) -> str:
     try:
         data = response.json()
         return f"⧫ 1 eth == USD {round(data['USD'], 2)} 💵 | EUR {round(data['EUR'], 2)} 🇪🇺"
-    except Exception:
+    except (JSONDecodeError, UnicodeDecodeError, KeyError, TypeError, OverflowError):
         logfire.exception("No pudimos conseguir eth")
         return "Perdón! No hay ninguna api disponible!"
 
@@ -57,7 +57,7 @@ def process_dogecoin(response: httpx.Response) -> str:
         data = response.json()
         price = round(float(data["data"]["prices"][0]["price"]), 2)
         return f"🐶 1 dogecoin == USD {price} 💵"
-    except Exception:
+    except (UnicodeDecodeError, KeyError, IndexError, TypeError, ValueError, OverflowError):
         logfire.exception("No pudimos conseguir dogecoin")
         return "Perdón! No hay ninguna api disponible!"
 
@@ -66,25 +66,22 @@ def process_all(response: httpx.Response) -> str:
     try:
         data = response.json()
 
-        btc = str(round(float(data["bitcoin"]["usd"]), 2))
-        btc = f"₿ 1 btc == USD {btc} 💵"
-        logfire.debug(f"btc: {btc}")
+        coins = (
+            ("bitcoin", "btc", "₿"),
+            ("ethereum", "eth", "⧫"),
+            ("solana", "sol", "☀️"),
+            ("cardano", "ada", "🧚‍♀️"),
+        )
+        lines = []
+        for coin, ticker, symbol in coins:
+            price = round(float(data[coin]["usd"]), 2)
+            line = f"{symbol} 1 {ticker} == USD {price} 💵"
+            logfire.debug(f"{ticker}: {line}")
+            lines.append(line)
 
-        eth = str(round(float(data["ethereum"]["usd"]), 2))
-        eth = f"⧫ 1 eth == USD {eth} 💵"
-        logfire.debug(f"eth: {eth}")
-
-        sol = str(round(float(data["solana"]["usd"]), 2))
-        sol = f"☀️ 1 sol == USD {sol} 💵"
-        logfire.debug(f"sol: {sol}")
-
-        ada = str(round(float(data["cardano"]["usd"]), 2))
-        ada = f"🧚‍♀️ 1 ada == USD {ada} 💵"
-        logfire.debug(f"ada: {ada}")
-
-        return f"{btc}\n{eth}\n{sol}\n{ada}"
-    except Exception:
-        logfire.exception("No pudimos conseguir eth")
+        return "\n".join(lines)
+    except (UnicodeDecodeError, KeyError, TypeError, ValueError, OverflowError):
+        logfire.exception("No pudimos conseguir coin prices")
 
     return "Perdón! No hay ninguna api disponible!"
 

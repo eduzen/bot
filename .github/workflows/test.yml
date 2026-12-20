@@ -50,7 +50,7 @@ jobs:
       run: |
         uv run coverage run -m pytest
         uv run coverage combine
-        uv run coverage report -m --skip-covered
+        uv run coverage report
         uv run coverage json
 
     - name: "Upload coverage data"

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import os
 from pathlib import Path
 
@@ -28,7 +27,7 @@ load_dotenv(env_path)
 TOKEN = os.environ["TOKEN"]
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
 EDUZEN_ID = os.environ["EDUZEN_ID"]
-PORT = int(os.getenv("PORT", 5000))
+PORT = int(os.getenv("PORT", "5000"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "ERROR")
 
 logfire.configure()
@@ -39,12 +38,12 @@ sentry_sdk.init(
 )
 
 
-async def send_startup_message(bot: ExtBot):
+async def send_startup_message(bot: ExtBot) -> None:
     """Sends a message to a specific chat when the bot starts."""
     await bot.send_message(chat_id=EDUZEN_ID, text="🤖 Bot has started and is running!")
 
 
-async def on_startup(app: Application):
+async def on_startup(app: Application) -> None:
     await send_startup_message(app.bot)
 
     handlers = load_and_register_plugins()
@@ -55,29 +54,22 @@ async def on_startup(app: Application):
     logfire.info("Plugins loaded!")
     app.add_handler(MessageHandler(filters.COMMAND, unknown))
 
-    # 2. Prepare a list of (command, description) for set_my_commands
-    #    For a real bot, you'd want a better description for each command
-    commands_for_telegram = []
-    unique_commands = {cmd for h in handlers if isinstance(h, CommandHandler) for cmd in h.commands}
-    for cmd in sorted(unique_commands):
-        commands_for_telegram.append(BotCommand(cmd, f"Description for /{cmd}..."))
-
-    # 3. Send it to Telegram
+    unique_commands = {cmd for handler in handlers if isinstance(handler, CommandHandler) for cmd in handler.commands}
+    commands_for_telegram = [BotCommand(cmd, f"Description for /{cmd}...") for cmd in sorted(unique_commands)]
     await app.bot.set_my_commands(commands_for_telegram, scope=BotCommandScopeDefault())
     logfire.info("Bot commands set in Telegram.")
 
-    # 4. Schedule reports
     try:
         await schedule_reports(
             job_queue=app.job_queue,
             bot=app.bot,
             eduzen_id=EDUZEN_ID,
         )
-    except Exception as e:
+    except (peewee.DatabaseError, ValueError) as e:
         logfire.error(f"Failed to schedule reports on startup: {e}")
 
 
-def main():
+def main() -> None:
     create_db_tables()
     try:
         migrate_tables()

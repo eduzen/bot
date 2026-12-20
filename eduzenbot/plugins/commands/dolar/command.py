@@ -5,6 +5,7 @@ dolar - get_dolar
 import logfire
 from telegram import Update
 from telegram.constants import ChatAction
+from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
 from eduzenbot.decorators import create_user
@@ -62,6 +63,6 @@ async def get_dolar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if banco_nacion:
             await context.bot.send_message(chat_id=chat_id, text=banco_nacion)
 
-    except Exception:
+    except TelegramError:
         logfire.exception("Error getting dolar info")
         await context.bot.send_message(chat_id=chat_id, text="Algo salió mal, intenta más tarde.")

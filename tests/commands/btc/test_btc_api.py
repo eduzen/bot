@@ -70,10 +70,8 @@ def test_process_eth_success():
 
 
 def test_process_eth_error():
-    """Should return fallback text if JSON is invalid or missing keys."""
-    response = MagicMock(spec=httpx.Response)
-    # Force an exception in response.json()
-    response.json.side_effect = ValueError("Invalid JSON")
+    """Should return fallback text if JSON is invalid."""
+    response = httpx.Response(200, content=b"not JSON")
 
     result = process_eth(response)
     assert result == "Perdón! No hay ninguna api disponible!"
@@ -90,8 +88,7 @@ def test_process_dogecoin_success():
 
 def test_process_dogecoin_error():
     """Should return fallback text if data is malformed."""
-    response = MagicMock(spec=httpx.Response)
-    response.json.side_effect = KeyError("missing 'prices'")
+    response = httpx.Response(200, json={"data": {"prices": []}})
 
     result = process_dogecoin(response)
     assert result == "Perdón! No hay ninguna api disponible!"
@@ -115,9 +112,8 @@ def test_process_all_success():
 
 
 def test_process_all_error():
-    """Should return fallback text if JSON is invalid."""
-    response = MagicMock(spec=httpx.Response)
-    response.json.side_effect = KeyError("missing data")
+    """Should return fallback text if coin prices are missing."""
+    response = httpx.Response(200, json={})
 
     result = process_all(response)
     assert result == "Perdón! No hay ninguna api disponible!"

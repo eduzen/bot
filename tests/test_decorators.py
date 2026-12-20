@@ -260,9 +260,9 @@ class TestCreateUserDecoratorExceptions:
 
         @create_user
         async def faulty_handler(update, context):
-            raise Exception("Unexpected error")
+            raise RuntimeError("Unexpected error")
 
-        with pytest.raises(Exception, match="Unexpected error"):
+        with pytest.raises(RuntimeError, match="Unexpected error"):
             await faulty_handler(mock_update, mock_context)
 
     @pytest.mark.asyncio

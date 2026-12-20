@@ -38,14 +38,9 @@ def get_or_create_user(telegram_user: TelegramUser) -> UserModel | None:
             defaults=data,
         )
 
-        # If the user already existed, you can optionally update fields
-        # in case they changed their username or other info
         if not created:
-            user_model.username = data["username"]
-            user_model.first_name = data["first_name"]
-            user_model.last_name = data["last_name"]
-            user_model.is_bot = data["is_bot"]
-            user_model.language_code = data["language_code"]
+            for field, value in data.items():
+                setattr(user_model, field, value)
             user_model.save()
 
         return user_model
@@ -109,11 +104,6 @@ def create_user(func: Callable) -> Callable:
             logfire.exception(
                 "Database error occurred in 'create_user' decorator.",
                 extra={"user_data": user_data.to_dict(), "command": command, "error": str(db_exc)},
-            )
-        except Exception as exc:
-            logfire.exception(
-                "Unexpected error occurred in 'create_user' decorator.",
-                extra={"user_data": user_data.to_dict(), "command": command, "error": str(exc)},
             )
 
         return await func(update, context, *args, **kwargs)

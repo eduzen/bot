@@ -7,6 +7,7 @@ import pytz
 from telegram import Chat, Update
 from telegram import User as TelegramUser
 from telegram.ext import CallbackContext
+from yfinance.exceptions import YFRateLimitError
 
 # Import your code. Adjust these paths as needed.
 from eduzenbot.models import Report
@@ -156,12 +157,16 @@ def test_melistock(mocker):
 
 
 def test_melistock_error(mocker):
-    """
-    Test melistock handles exceptions gracefully.
-    """
-    mocker.patch("eduzenbot.plugins.commands.btc.command.yfinance.Ticker", side_effect=Exception("Oops"))
+    mocker.patch("eduzenbot.plugins.commands.btc.command.yfinance.Ticker", side_effect=YFRateLimitError())
     text = melistock("BADSTOCK")
     assert "No encontramos nada con 'BADSTOCK'" in text
+
+
+def test_melistock_propagates_unexpected_error(mocker):
+    mocker.patch("eduzenbot.plugins.commands.btc.command.yfinance.Ticker", side_effect=RuntimeError("unexpected"))
+
+    with pytest.raises(RuntimeError, match="unexpected"):
+        melistock("BADSTOCK")
 
 
 @pytest.mark.asyncio

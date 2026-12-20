@@ -1,7 +1,7 @@
 set dotenv-load := true
 
 dco := "docker compose"
-run := "docker compose run --rm eduzenbot"
+run := dco + " run --rm eduzenbot"
 
 check_env:
   #!/bin/bash
@@ -75,11 +75,15 @@ fmt:
 
 clean:
   #!/usr/bin/env python3
-  import pathlib, shutil
-  current_path = pathlib.Path('.').parent
-  [p.unlink() for p in current_path.rglob('*.py[co]')]
-  [shutil.rmtree(p) for p in current_path.rglob('__pycache__')]
-  [shutil.rmtree(p) for p in current_path.rglob('.pytest_cache')]
+  import pathlib
+  import shutil
+
+  current_path = pathlib.Path('.')
+  for path in current_path.rglob('*.py[co]'):
+    path.unlink()
+  for cache_dir in ('__pycache__', '.pytest_cache'):
+    for path in current_path.rglob(cache_dir):
+      shutil.rmtree(path)
 
 run:
   uv run python -m eduzenbot

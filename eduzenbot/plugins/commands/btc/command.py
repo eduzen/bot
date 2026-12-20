@@ -5,20 +5,29 @@ report - show_daily_report
 
 import calendar
 from datetime import datetime
+from json import JSONDecodeError
 
+import httpx
 import logfire
 import pytz
 import yfinance
+from curl_cffi.requests.exceptions import RequestException as CurlRequestException
+from peewee import DatabaseError
+from requests.exceptions import RequestException
 from telegram import Update
 from telegram.constants import ChatAction
 from telegram.ext import ContextTypes
+from yfinance.exceptions import YFException
 
 from eduzenbot.decorators import create_user
 from eduzenbot.models import Report
 from eduzenbot.plugins.commands.btc.api import get_all
 from eduzenbot.plugins.commands.dolar.api import get_dolarapi, get_euro_dolarapi
-from eduzenbot.plugins.commands.hackernews.command import fetch_hackernews_stories
-from eduzenbot.plugins.commands.weather.api import get_klima
+from eduzenbot.plugins.commands.hackernews.command import (
+    HackerNewsResponseError,
+    fetch_hackernews_stories,
+)
+from eduzenbot.plugins.commands.weather.api import WeatherResponseError, get_klima
 
 CITY_AMSTERDAM = "amsterdam,nl"
 CITY_BUENOS_AIRES = "buenos aires,ar"
@@ -28,15 +37,23 @@ CITY_DALLAS = "dallas"
 
 def melistock(name: str) -> str:
     try:
-        stock = yfinance.Ticker(name)
-        short_name = stock.info.get("shortName")
-        mkt_price = round(stock.info.get("regularMarketPrice", 0), 2)
-        market = stock.info.get("market")
-        avg_price = round(stock.info.get("fiftyDayAverage", 0), 2)
+        info = yfinance.Ticker(name).info
+        short_name = info.get("shortName")
+        mkt_price = round(info.get("regularMarketPrice", 0), 2)
+        market = info.get("market")
+        avg_price = round(info.get("fiftyDayAverage", 0), 2)
 
         txt = f"{short_name}\nU$D {mkt_price} for {market}\n55 days average price U$D {avg_price}\n"
         return txt
-    except Exception:
+    except (
+        YFException,
+        CurlRequestException,
+        RequestException,
+        JSONDecodeError,
+        UnicodeDecodeError,
+        KeyError,
+        TypeError,
+    ):
         logfire.exception(f"Error getting stock price for {name}")
         return f"No encontramos nada con '{name}'"
 
@@ -125,7 +142,14 @@ async def show_daily_report(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         # Fetch or create the report record
         report, _ = Report.get_or_create(chat_id=chat_id)
         report_text = await get_crypto_report(report)
-    except Exception:
+    except (
+        DatabaseError,
+        httpx.HTTPError,
+        JSONDecodeError,
+        UnicodeDecodeError,
+        HackerNewsResponseError,
+        WeatherResponseError,
+    ):
         logfire.exception("Error getting daily report")
         report_text = "Ocurrió un error al obtener el reporte diario."
 
